@@ -54,8 +54,8 @@ fn stop_ends_a_command_and_then_the_sessions_run() {
         let out = std::process::Command::new("pgrep").args(["-fx", "sleep 30"]).output().unwrap();
         String::from_utf8_lossy(&out.stdout).split_whitespace().map(str::to_owned).collect()
     };
-    let before = sleeps();
     let mut s = work();
+    let before = sleeps(); // once this test holds the e2e lock, so no other test starts one
     s.click_first("alpha prompt");
     s.env.hold("hold");
     s.send("SHELL HOLD build it");
