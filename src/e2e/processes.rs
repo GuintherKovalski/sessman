@@ -49,6 +49,12 @@ fn a_working_session_shows_its_claude_and_bash_command_with_its_time_limit() {
 
 #[test]
 fn stop_ends_a_command_and_then_the_sessions_run() {
+    // Another test's `sleep 30` may still be running: watch only the one this test starts.
+    let sleeps = || -> Vec<String> {
+        let out = std::process::Command::new("pgrep").args(["-fx", "sleep 30"]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).split_whitespace().map(str::to_owned).collect()
+    };
+    let before = sleeps();
     let mut s = work();
     s.click_first("alpha prompt");
     s.env.hold("hold");
@@ -57,8 +63,9 @@ fn stop_ends_a_command_and_then_the_sessions_run() {
     s.click("Orchestration");
     s.click("Processes");
     s.wait_to_see("Wait for the build");
-    let sleeping = || std::process::Command::new("pgrep").args(["-fx", "sleep 30"]).status().unwrap().success();
-    assert!(sleeping());
+    let ours: Vec<String> = sleeps().into_iter().filter(|p| !before.contains(p)).collect();
+    assert!(!ours.is_empty());
+    let sleeping = || sleeps().iter().any(|p| ours.contains(p));
     // The last row is the sleep under the Bash command: it ends, and its shell with it.
     s.click_last("⏹");
     s.wait_until("the sleep ends", |_| !sleeping());
