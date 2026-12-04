@@ -155,3 +155,18 @@ fn copy_puts_the_goal_and_its_checklist_on_the_clipboard() {
     s.click_first("Copy"); // Info is drawn before the messages
     assert_eq!(s.copied.as_deref(), Some("Goal: Do it\n\n- [x] first\n- [ ] second"));
 }
+
+#[test]
+fn a_drag_from_the_goal_selects_its_checklist_too() {
+    let mut s = setup()
+        .session(session("s-a", "alpha prompt", 100))
+        .config("goals.json", json!({"s-a": "GOAL: Do it\n- [x] first\n- [ ] second"}))
+        .launch();
+    s.click("alpha prompt");
+    s.click("Info");
+    s.select_text("Do it", "second");
+    s.copy();
+    let copied = s.copied.clone().unwrap_or_default();
+    assert!(copied.starts_with("Do it") && copied.contains("first") && copied.ends_with("second"), "{copied:?}");
+    assert_eq!(s.env.config_json("goals.json")["s-a"], "GOAL: Do it\n- [x] first\n- [ ] second", "selecting ticks nothing");
+}

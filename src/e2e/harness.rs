@@ -709,6 +709,15 @@ impl Scope {
         self.frames(2);
     }
 
+    /// Drag-selects from the start of the text `from` to the end of the text `to` (the last
+    /// widget labelled so: a label, after any box or button that shares its name).
+    #[track_caller]
+    pub fn select_text(&mut self, from: &str, to: &str) {
+        self.steady();
+        let r = self.h.query_all_by_label(to).last().unwrap_or_else(|| panic!("nothing labelled \"{to}\" on screen:\n{}", self.screen())).rect();
+        self.select_from(from, egui::pos2(r.right() - 1.0, r.center().y), 0);
+    }
+
     /// Copies what is selected (Cmd+C) into [`Scope::copied`].
     pub fn copy(&mut self) {
         self.h.event(egui::Event::Copy);

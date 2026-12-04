@@ -4183,8 +4183,19 @@ impl App {
         }
         let sections = egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             let drag = dragscroll::begin(ui);
-            section(ui, "Goal");
             let goal = id.as_deref().and_then(|id| self.goals.get(id));
+            // The header carries Copy: the goal and its whole checklist, as Markdown.
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Goal").strong());
+                if let Some(raw) = goal {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let fill = ui.visuals().panel_fill;
+                        markdown::copy_button(ui, || goal::markdown(raw), "Copy the goal and its checklist", fill);
+                    });
+                }
+            });
+            ui.add_space(2.0);
             let busy = id.as_ref().is_some_and(|id| self.summarizing.iter().chain(&self.first_goals).any(|(sid, _)| sid == id));
             let answered = s.messages.iter().any(|m| m.role != Role::User);
             if busy {
@@ -4197,22 +4208,24 @@ impl App {
                 (Some(raw), _) => {
                     let g = goal::parse(raw);
                     ui.label(&g.text);
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        if !g.items.is_empty() {
-                            let done = g.items.iter().filter(|(d, _)| *d).count();
-                            ui.label(RichText::new(format!("{done} of {} done", g.items.len())).weak().small());
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let fill = ui.visuals().panel_fill;
-                            markdown::copy_button(ui, || goal::markdown(raw), "Copy the goal and its checklist", fill);
-                        });
-                    });
+                    if !g.items.is_empty() {
+                        ui.add_space(4.0);
+                        let done = g.items.iter().filter(|(d, _)| *d).count();
+                        ui.label(RichText::new(format!("{done} of {} done", g.items.len())).weak().small());
+                    }
+                    // Box and text apart, so the text is a label that a drag selection running
+                    // down from the goal takes in too; a click on it still ticks the box.
                     for (i, (done, text)) in g.items.into_iter().enumerate() {
                         let mut checked = done;
-                        if ui.checkbox(&mut checked, text).changed() {
-                            toggled = Some(i);
-                        }
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            let b = ui.add(egui::Checkbox::without_text(&mut checked));
+                            b.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, checked, &text));
+                            let l = ui.add(egui::Label::new(&text).wrap());
+                            if b.changed() || l.clicked() {
+                                toggled = Some(i);
+                            }
+                        });
                     }
                 }
                 (None, _) if busy => {}
