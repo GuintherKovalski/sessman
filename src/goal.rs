@@ -91,6 +91,19 @@ pub fn question_prompt(harness: &str, goal: Option<&str>, question: &str) -> Str
     }
 }
 
+/// The goal and its checklist as Markdown, for the clipboard.
+pub fn markdown(raw: &str) -> String {
+    let g = parse(raw);
+    let mut out = format!("Goal: {}", g.text);
+    if !g.items.is_empty() {
+        out.push('\n');
+    }
+    for (done, text) in &g.items {
+        out.push_str(&format!("\n- [{}] {text}", if *done { "x" } else { " " }));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +128,12 @@ mod tests {
         assert_eq!(from_summary("One. Two three four five six", 5).as_deref(), Some("GOAL: One. Two three four five…"), "unless that drops most of it");
         assert_eq!(from_summary(" \n", 50), None);
         assert_eq!(parse(&from_summary("Do it.", 50).unwrap()).items.len(), 0);
+    }
+
+    #[test]
+    fn markdown_has_the_goal_and_every_item() {
+        assert_eq!(markdown(RAW), "Goal: Build a session manager.\n\n- [x] List sessions\n- [ ] Show limits");
+        assert_eq!(markdown("Just a goal."), "Goal: Just a goal.");
     }
 
     #[test]
