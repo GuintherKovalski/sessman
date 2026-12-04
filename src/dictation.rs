@@ -5,9 +5,16 @@ use std::path::PathBuf;
 /// Whether dictation works on this platform; the mic button is hidden where it doesn't.
 pub const AVAILABLE: bool = cfg!(target_os = "macos");
 
-/// The Whisper model file. It is not bundled: the app offers to download it on first use.
+/// The Whisper model: large-v3-turbo, 5-bit quantized. Far more accurate than base (which it
+/// replaced: base misheard too much), still fast with Metal. It is not bundled: the app offers
+/// to download it on first use.
+pub const MODEL_FILE: &str = "ggml-large-v3-turbo-q5_0.bin";
+
+/// Models earlier versions downloaded; deleted once the current one is installed.
+const OLD_MODEL_FILES: &[&str] = &["ggml-base.bin"];
+
 pub fn model_path() -> PathBuf {
-    crate::settings::config_dir().join("models").join("ggml-base.bin")
+    crate::settings::config_dir().join("models").join(MODEL_FILE)
 }
 
 /// Where the model goes while it downloads, so a cut-off download is never taken for the model.
@@ -16,10 +23,10 @@ pub fn model_part_path() -> PathBuf {
 }
 
 /// Where to get the model.
-pub const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
+pub const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
 
 /// Size of the model, for the download prompt and its progress.
-pub const MODEL_BYTES: u64 = 147_951_465;
+pub const MODEL_BYTES: u64 = 574_041_195;
 
 /// Starts downloading the model with curl into [`model_part_path`]; poll the child, then
 /// call [`finish_model_download`] once it exits.
@@ -51,7 +58,13 @@ pub fn finish_model_download(mut child: std::process::Child, status: std::proces
         let reason = stderr.trim();
         return Err(if reason.is_empty() { format!("download failed ({status})") } else { format!("download failed: {reason}") });
     }
-    std::fs::rename(&part, model_path()).map_err(|e| format!("can't install the model: {e}"))
+    std::fs::rename(&part, model_path()).map_err(|e| format!("can't install the model: {e}"))?;
+    if let Some(dir) = model_path().parent() {
+        for old in OLD_MODEL_FILES {
+            let _ = std::fs::remove_file(dir.join(old));
+        }
+    }
+    Ok(())
 }
 
 /// Puts dictated text into the input at a character index, with a space before it when the text
@@ -243,7 +256,8 @@ mod imp {
         let ctx = WhisperContext::new_with_params(&path.to_string_lossy(), WhisperContextParameters::default())
             .map_err(|e| format!("whisper: {e}"))?;
         let mut state = ctx.create_state().map_err(|e| format!("whisper: {e}"))?;
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        // Beam search: slower than greedy but misses fewer words, and dictation clips are short.
+        let mut params = FullParams::new(SamplingStrategy::BeamSearch { beam_size: 5, patience: -1.0 });
         // Auto-detects the language, so Portuguese and English both work.
         params.set_language(None);
         params.set_print_special(false);

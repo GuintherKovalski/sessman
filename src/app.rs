@@ -3154,7 +3154,7 @@ impl App {
                 ModelPrompt::Ask => {
                     ui.label(RichText::new("Download the speech model?").strong());
                     ui.label(format!(
-                        "Dictation transcribes on this Mac with the Whisper base model ({:.0} MB, from Hugging Face). Audio never leaves your machine.",
+                        "Dictation transcribes on this Mac with the Whisper large-v3-turbo model ({:.0} MB, from Hugging Face). Audio never leaves your machine.",
                         mb(dictation::MODEL_BYTES)
                     ));
                     ui.label(RichText::new(format!("It is saved to {}", dictation::model_path().display())).small().weak());

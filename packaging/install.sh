@@ -9,7 +9,7 @@
 #   SCOPE_DIR=/path         where to put scope.app
 #   SCOPE_FROM=URL          folder holding scope-macos.zip and SHA256SUMS (default: latest release)
 #   SCOPE_NO_OPEN=1         don't open it afterwards
-#   SCOPE_NO_MODEL=1        don't download the speech model for dictation (about 150 MB)
+#   SCOPE_NO_MODEL=1        don't download the speech model for dictation (about 575 MB)
 #   SCOPE_NO_CLAUDE=1       don't install Claude Code when it is missing
 set -eu
 
@@ -64,14 +64,15 @@ say "Installed scope ${version:+$version }in $app"
 
 # Dictation's speech model, so the mic works at once (scope would otherwise ask the first time).
 model_dir="${SCOPE_CONFIG:-$HOME/.config/scope}/models"
-model="$model_dir/ggml-base.bin"
-model_bytes=147951465
+model="$model_dir/ggml-large-v3-turbo-q5_0.bin"
+model_bytes=574041195
 if [ -z "${SCOPE_NO_MODEL:-}" ] && [ "$(stat -f %z "$model" 2>/dev/null || echo 0)" != "$model_bytes" ]; then
-    say "Downloading the speech model for dictation (about 150 MB)…"
+    say "Downloading the speech model for dictation (about 575 MB)…"
     mkdir -p "$model_dir"
-    if curl -fL --progress-bar -o "$model.part" "${SCOPE_MODEL_URL:-https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin}" \
+    if curl -fL --progress-bar -o "$model.part" "${SCOPE_MODEL_URL:-https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin}" \
         && [ "$(stat -f %z "$model.part")" = "$model_bytes" ]; then
         mv "$model.part" "$model"
+        rm -f "$model_dir/ggml-base.bin"  # the model earlier versions used
     else
         rm -f "$model.part"
         say "Couldn't download the speech model; scope offers it again the first time you dictate."
