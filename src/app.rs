@@ -4197,11 +4197,17 @@ impl App {
                 (Some(raw), _) => {
                     let g = goal::parse(raw);
                     ui.label(&g.text);
-                    if !g.items.is_empty() {
-                        ui.add_space(4.0);
-                        let done = g.items.iter().filter(|(d, _)| *d).count();
-                        ui.label(RichText::new(format!("{done} of {} done", g.items.len())).weak().small());
-                    }
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        if !g.items.is_empty() {
+                            let done = g.items.iter().filter(|(d, _)| *d).count();
+                            ui.label(RichText::new(format!("{done} of {} done", g.items.len())).weak().small());
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let fill = ui.visuals().panel_fill;
+                            markdown::copy_button(ui, || goal::markdown(raw), "Copy the goal and its checklist", fill);
+                        });
+                    });
                     for (i, (done, text)) in g.items.into_iter().enumerate() {
                         let mut checked = done;
                         if ui.checkbox(&mut checked, text).changed() {

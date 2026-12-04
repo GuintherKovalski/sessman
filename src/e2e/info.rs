@@ -143,3 +143,15 @@ fn a_side_question_can_be_asked_again() {
     let asked = s.env.calls().into_iter().filter(|c| c["args"].as_array().unwrap().iter().any(|a| a == "--fork-session")).count();
     assert_eq!(asked, 2);
 }
+
+#[test]
+fn copy_puts_the_goal_and_its_checklist_on_the_clipboard() {
+    let mut s = setup()
+        .session(session("s-a", "alpha prompt", 100))
+        .config("goals.json", json!({"s-a": "GOAL: Do it\n- [x] first\n- [ ] second"}))
+        .launch();
+    s.click("alpha prompt");
+    s.click("Info");
+    s.click_first("Copy"); // Info is drawn before the messages
+    assert_eq!(s.copied.as_deref(), Some("Goal: Do it\n\n- [x] first\n- [ ] second"));
+}
